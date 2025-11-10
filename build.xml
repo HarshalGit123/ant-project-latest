@@ -1,0 +1,96 @@
+<?xml version="1.0"?>
+<project name="ant-sample-webapp" default="deploy" basedir=".">
+  <!-- === Properties === -->
+  <property name="src.dir" value="src"/>
+  <property name="build.dir" value="build"/>
+  <property name="classes.dir" value="${build.dir}/classes"/>
+  <property name="test.dir" value="test"/>
+  <property name="lib.dir" value="lib"/>
+  <property name="dist.dir" value="dist"/>
+  <property name="war.dir" value="${dist.dir}/webapp"/>
+  <property name="web.dir" value="web"/>
+  <property name="app.name" value="ant-sample-webapp"/>
+  <property name="main.class" value="com.example.App"/>
+
+  <!-- classpath for compile/test -->
+  <path id="project.classpath">
+    <fileset dir="${lib.dir}" includes="**/*.jar"/>
+  </path>
+
+  <!-- clean -->
+  <target name="clean">
+    <echo>Cleaning build and dist directories</echo>
+    <delete dir="${build.dir}"/>
+    <delete dir="${dist.dir}"/>
+  </target>
+
+  <!-- compile -->
+  <target name="compile" depends="clean">
+    <echo>Compiling sources into ${classes.dir}</echo>
+    <mkdir dir="${classes.dir}"/>
+    <javac srcdir="${src.dir}" destdir="${classes.dir}" includeantruntime="false" classpathref="project.classpath" />
+  </target>
+
+  <!-- run unit tests -->
+  <target name="test" depends="compile">
+    <echo>Running unit tests</echo>
+    <mkdir dir="${build.dir}/test-reports"/>
+    <junit printsummary="yes" haltonfailure="yes" fork="yes">
+      <classpath>
+        <pathelement path="${classes.dir}"/>
+        <path refid="project.classpath"/>
+      </classpath>
+      <batchtest todir="${build.dir}/test-reports">
+        <fileset dir="${test.dir}" includes="**/*Test.java"/>
+      </batchtest>
+      <formatter type="xml"/>
+      <formatter type="plain"/>
+    </junit>
+  </target>
+
+  <!-- create jar (optional) -->
+  <target name="jar" depends="compile">
+    <mkdir dir="${dist.dir}"/>
+    <jar destfile="${dist.dir}/${app.name}.jar" basedir="${classes.dir}">
+      <manifest>
+        <attribute name="Main-Class" value="${main.class}"/>
+      </manifest>
+    </jar>
+  </target>
+
+  <!-- build WAR -->
+  <target name="war" depends="compile">
+    <echo>Building WAR</echo>
+    <delete dir="${war.dir}"/>
+    <mkdir dir="${war.dir}/WEB-INF/classes"/>
+    <mkdir dir="${war.dir}/WEB-INF/lib"/>
+    <!-- copy compiled classes -->
+    <copy todir="${war.dir}/WEB-INF/classes">
+      <fileset dir="${classes.dir}"/>
+    </copy>
+    <!-- copy libs -->
+    <copy todir="${war.dir}/WEB-INF/lib">
+      <fileset dir="${lib.dir}" includes="**/*.jar"/>
+    </copy>
+    <!-- copy web content -->
+    <copy todir="${war.dir}">
+      <fileset dir="${web.dir}" />
+    </copy>
+    <!-- create war -->
+    <mkdir dir="${dist.dir}"/>
+    <war destfile="${dist.dir}/${app.name}.war" webxml="${web.dir}/WEB-INF/web.xml" basedir="${war.dir}" />
+    <!-- If web.xml is not required, ant will still create war without it -->
+  </target>
+
+  <!-- deploy target (simple copy to Tomcat webapps) -->
+  <target name="deploy" depends="war">
+    <echo>Deploying WAR to /var/lib/tomcat9/webapps (requires permissions)</echo>
+    <copy file="${dist.dir}/${app.name}.war" todir="/var/lib/tomcat9/webapps" overwrite="true" />
+  </target>
+
+  <!-- convenience: build-all -->
+  <target name="build-all" depends="test,jar,war">
+    <echo>Full build complete. Artifacts in ${dist.dir}</echo>
+  </target>
+</project>
+
